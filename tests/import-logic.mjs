@@ -152,6 +152,10 @@ ok('mes: incentivo octubre (32,699 × 1%)',oct.incentivo,326.99);
 ok('mes: base por mano de obra',L.calcMes(cm,{...cfg,base:'mo'},'2026-10').incentivo,80);
 ok('meses: lista hacia atrás cruzando el año',JSON.stringify(L.listaMeses('2026-01-15',3)),JSON.stringify(['2026-01','2025-12','2025-11']));
 ok('meses: texto',L.mesTxt('2026-10'),'octubre 2026');
+const oct2=L.calcMes(cm,cfg,'2026-10','2026-10-01','2026-10-10');
+ok('mes con fechas: solo del 1 al 10 (22,699)',oct2.recuperado,22699);ok('mes con fechas: autorizaciones',oct2.autorizados,1);ok('mes con fechas: contactos',oct2.contactos,1);
+ok('mes con fechas: el dia final cuenta (inclusive)',L.calcMes(cm,cfg,'2026-10','2026-10-20','2026-10-20').recuperado,10000);
+ok('mes con fechas: rango que cruza el mes (30-sep al 3-oct)',L.calcMes(cm,cfg,'2026-10','2026-09-30','2026-10-03').recuperado,23699);
 
 // ---- Pendientes de días anteriores ----
 {
