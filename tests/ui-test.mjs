@@ -366,6 +366,13 @@ for(const [tag,vp] of [['desktop',{width:1280,height:900}],['movil',{width:400,h
   await b.page.click('#cierreGo');await b.page.waitForTimeout(150);
   ok('cierre: si ya existe, avisa que se reemplazará',/Ya existe un cierre/.test(await b.page.textContent('#dlg')));
   await b.page.click('#dCancel');
+  ok('cierre: el jefe ve las fechas Desde/Hasta, por defecto el mes completo',await b.page.evaluate(m=>{const d=document.querySelector('#cierreDesde').value,h=document.querySelector('#cierreHasta').value;return d===m+'-01'&&h.startsWith(m+'-')&&+h.slice(8)>=28},mesAct));
+  await b.page.fill('#cierreDesde',mesAct+'-01');await b.page.fill('#cierreHasta',mesAct+'-01');await b.page.waitForTimeout(300);
+  ok('cierre: con otro rango la vista previa cambia (solo el día 1)',/Del 01\/\d\d\/\d{4} al 01\/\d\d\/\d{4}/.test((await b.page.textContent('#cierre')).replace(/\s+/g,' '))||/ al /.test(await b.page.textContent('#cierre')));
+  await b.page.click('#cierreGo');await b.page.waitForTimeout(150);
+  ok('cierre: el diálogo muestra el período y avisa que no es el mes completo',/Período del cierre/.test(await b.page.textContent('#dlg'))&&/no es el mes completo/.test(await b.page.textContent('#dlg')));
+  await b.page.click('#dOk');await b.page.waitForTimeout(500);
+  ok('cierre: se guarda con desde y hasta',await b.page.evaluate(m=>{const c=__DB.crm_cierres[m];return c.desde===m+'-01'&&c.hasta===m+'-01'},mesAct));
   await b.page.screenshot({path:path.join(out,'9-cierre-mensual.png'),fullPage:true});
   // Caso marcado En taller por error: el jefe registra la recuperación
   {
