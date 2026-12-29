@@ -421,6 +421,29 @@ for(const [tag,vp] of [['desktop',{width:1280,height:900}],['movil',{width:400,h
   await b.page.evaluate(async()=>{const dbs=await indexedDB.databases();const n=dbs.find(d=>/^lnsveh_/.test(d.name));const d=await new Promise(r=>{const q=indexedDB.open(n.name);q.onsuccess=()=>r(q.result)});await new Promise(r=>{const t=d.transaction('meta','readwrite');t.objectStore('meta').put({fullAt:Date.now()-15*864e5,since:0},'m');t.oncomplete=()=>r()});d.close()});
   await b.page.reload();await b.page.waitForSelector('nav button[data-t="prospeccion"]');await b.page.click('nav button[data-t="prospeccion"]');await b.page.waitForSelector('#pLista',{timeout:10000});await b.page.waitForTimeout(400);
   ok('Historial: con la copia de más de 14 días se vuelve a descargar completo',await b.page.evaluate(()=>globalThis.__fullReads===1));
+  // Campañas promocionales (jefe)
+  {
+    await b.page.evaluate(()=>{const d=new Date(Date.now()-500*864e5).toISOString().slice(0,10);[1,2,3].forEach(i=>{__DB.crm_vehiculos['pCAMP'+i]={key:'pCAMP'+i,ua:Date.now()+i,placa:'CAMP'+i,nombre:'Cliente '+i,movil:'5777000'+i,marca:'Kia',modelo:'Rio',anio:'2020',serv:{a:{f:d,ot:'c'+i,t:'Servicio menor',km:1000,m:500}}}});__notify()});await b.page.waitForTimeout(300);
+    await b.page.click('[data-ptab="campanas"]');await b.page.waitForTimeout(200);
+    ok('campañas: el jefe ve “Nueva campaña”',!!(await b.page.$('[data-camp="nueva"]')));
+    await b.page.click('[data-camp="nueva"]');await b.page.waitForTimeout(200);
+    await b.page.fill('#cf_nombre','Promo prueba');await b.page.fill('#cf_promo','20% en frenos');await b.page.fill('#cf_max','3');await b.page.waitForTimeout(200);
+    ok('campañas: muestra cuántos cumplen y el mensaje de ejemplo',/entran 3/.test(await b.page.textContent('#campCount'))&&/20% en frenos/.test(await b.page.textContent('#campPrev'))&&/CANCELAR/.test(await b.page.textContent('#campPrev')));
+    await b.page.screenshot({path:path.join(out,'10-campana-nueva.png'),fullPage:true});
+    await b.page.click('[data-camp="crear"]');await b.page.waitForTimeout(500);
+    ok('campañas: se crea con sus clientes',await b.page.evaluate(()=>{const c=Object.values(__DB.crm_campanas||{})[0];return !!c&&c.dest.length===3&&c.estado==='activa'&&c.creadaPor==='Byron'}));
+    ok('campañas: tarjeta del primer cliente con WhatsApp',!!(await b.page.$('#campCard a[href^="https://wa.me/502"]')));
+    await b.page.click('#campCard [data-res="enviado"]');await b.page.waitForTimeout(500);
+    ok('campañas: enviado queda en la campaña y en el vehículo',await b.page.evaluate(()=>{const c=Object.values(__DB.crm_campanas)[0],v=__DB.crm_vehiculos[c.dest[0].k];return c.est.i0.r==='enviado'&&v.contactos.some(x=>/Promo prueba/.test(x.nota))}));
+    await b.page.click('#campCard [data-res="cancelar"]');await b.page.waitForTimeout(500);
+    ok('campañas: CANCELAR queda marcado en el vehículo',await b.page.evaluate(()=>{const c=Object.values(__DB.crm_campanas)[0];return !!__DB.crm_vehiculos[c.dest[1].k].baja}));
+    await b.page.selectOption('select[data-cresp="0"]','agendo');await b.page.waitForTimeout(500);
+    ok('campañas: respuesta guardada sin perder el envío',await b.page.evaluate(()=>{const e=Object.values(__DB.crm_campanas)[0].est.i0;return e.r==='enviado'&&e.resp==='agendo'}));
+    await b.page.screenshot({path:path.join(out,'10-campana-envio.png'),fullPage:true});
+    await b.page.click('[data-camp="volver"]');await b.page.waitForTimeout(200);
+    ok('campañas: la lista resume los resultados',/1 de 3/.test(await b.page.textContent('#prospeccion')));
+    await b.page.click('[data-ptab="vencido"]');await b.page.waitForTimeout(150);
+  }
   // Jefe: cambiar la fecha de una recuperación (cayó en el mes equivocado)
   await b.page.evaluate(()=>{__DB.crm_casos['5399'].recuperos.push({fecha:'2025-01-15',monto:0,mo:0,tipo:'total',usuario:'t'});__notify()});
   await b.page.click('nav button[data-t="semana"]');await b.page.click('#semana button[data-rec="mes"]');await b.page.waitForTimeout(200);
