@@ -7,7 +7,7 @@ const dir=path.dirname(fileURLToPath(import.meta.url));
 const html=fs.readFileSync(path.join(dir,'..','index.html'),'utf8');
 const bloque=html.split('/*@PURA-INICIO')[1].split('/*@PURA-FIN*/')[0].replace(/^[^\n]*\n/,'');
 const HOY='2026-10-09';
-const L=new Function('TODAY',bloque+';return {planImport,montoCaso,moCaso,abierto,computeAgenda,Q,filasRespaldo,pl,planEnlaces,tipoReporte,calcMes,incentivoCalc,listaMeses,mesTxt,pendientesAnteriores,recuperadoDetalle,planServicios,tipoServ,parseServ,parseExcl,PROS_DEF,visitasServ,analisisVeh,prospectos,esOtraSede,causaRiesgo,armarMensaje,sugerencias,esDiesel,kmEstimado,mensajePros,normPlaca,buscarHistorial,embudoDetalle}')(HOY);
+const L=new Function('TODAY',bloque+';return {planImport,montoCaso,moCaso,abierto,computeAgenda,Q,filasRespaldo,pl,planEnlaces,tipoReporte,calcMes,incentivoCalc,listaMeses,mesTxt,pendientesAnteriores,recuperadoDetalle,planServicios,tipoServ,parseServ,parseExcl,PROS_DEF,visitasServ,analisisVeh,prospectos,esOtraSede,causaRiesgo,armarMensaje,sugerencias,esDiesel,kmEstimado,mensajePros,normPlaca,buscarHistorial,embudoDetalle,campCandidatos,campMensaje,campResultados,CAMP_TEXTO}')(HOY);
 const xlsx=fs.readdirSync(path.join(dir,'fixtures')).find(f=>/Reporte de Actividad.*\.xlsx$/.test(f));
 const wb=XLSX.read(fs.readFileSync(path.join(dir,'fixtures',xlsx)),{type:'buffer',cellDates:true});
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});
@@ -136,6 +136,29 @@ if(fx){
   const raro=rowsE.map(r=>r.slice());const iU=raro[0].findIndex(h=>String(h).toLowerCase().includes('orden digital')),iR=raro.findIndex((r,i)=>i>0&&r[0]);raro[iR][iU]='javascript:alert(1)';
   ok('rechaza enlaces que no son https',L.planEnlaces(raro,{}).stats.invalidos,1);
   ok('error si falta Orden digital',L.planEnlaces([['OR #','Nombre']],{}).error[0],'Orden digital');
+}
+
+// ---- Campañas ----
+{
+  const H='2026-12-29',V=(n,movil,f,x)=>({nombre:n,movil,placa:n.slice(0,3)+'1',marca:'Kia',modelo:'Rio',anio:'2020',ord:{['o'+n]:{f,p:[]}},...(x||{})});
+  const vs={a:V('ANA LOPEZ','5555-0001','2025-06-01'),b:V('Beto','55550002','2025-09-01'),c:V('Caro','55550003','2026-11-01'),
+    d:V('Dario','55550004','2025-07-01',{baja:{f:'2026-01-01'}}),e:V('Eva','123','2025-07-01'),f:V('Fede','55550006','2025-07-01',{contactos:[{f:'2026-12-20',res:'enviado'}]}),
+    g:V('Gabi','55550007','2025-07-01',{contactos:[{f:'2026-01-01',res:'sin-vehiculo'}]}),h:V('Hugo','50255550001','2025-08-01'),i:V('Iris','55550009','2025-07-01')};
+  const casos={x:{ot:'x',placa:'Iri1',estado:'Pendiente',partidas:{p:{total:100,estadoCM:'Rechazado'}},bitacora:[],recuperos:[]}};
+  const o={mDesde:6,mHasta:24,max:100,xRec:true,xCaso:true,xDesc:true};
+  const r=L.campCandidatos(vs,casos,[],o,H);
+  ok('campaña: entran los elegibles, del más antiguo al más reciente',r.lista.map(x=>x.k).join(),'a,b');
+  ok('campaña: cuenta cada exclusión',[r.fuera.cancelar,r.fuera.telefono,r.fuera.recientes,r.fuera.descartados,r.fuera.caso,r.fuera.repetido].join(),'1,1,1,1,1,1');
+  ok('campaña: máximo de clientes',L.campCandidatos(vs,casos,[],{...o,max:1},H).lista.length,1);
+  ok('campaña: CANCELAR se excluye aunque se quiten las demás',L.campCandidatos(vs,casos,[],{...o,xRec:false,xCaso:false,xDesc:false},H).lista.some(x=>x.k==='d'),false);
+  ok('campaña: quien está pendiente en otra campaña activa no se repite',L.campCandidatos(vs,casos,[{estado:'activa',dest:[{k:'b'}],est:{}}],o,H).lista.some(x=>x.k==='b'),false);
+  const m=L.campMensaje({texto:L.CAMP_TEXTO,promo:'20% en frenos'},r.lista[0],'Ricardo','Lube N Save Zona 10');
+  ok('campaña: mensaje completo y sin enlace cuando no hay arte',/Estimado\(a\) Ana, le saluda Ricardo de Lube N Save Zona 10\. Para su Kia Rio 2020/.test(m)&&/20% en frenos/.test(m)&&!/Aquí puede verla|\{/.test(m)&&/CANCELAR/.test(m),true);
+  ok('campaña: siempre incluye CANCELAR',/CANCELAR/.test(L.campMensaje({texto:'Hola {nombre}'},r.lista[0],'R','S')),true);
+  const vs2={...vs,a:{...vs.a,ord:{...vs.a.ord,n1:{f:'2027-01-10',p:[{e:'A',t:500},{e:'R',t:900}]}}}};
+  const res=L.campResultados({dest:r.lista,est:{i0:{r:'enviado',resp:'agendo',f:'2026-12-29',u:'Ricardo'},i1:{r:'sin-wa',f:'2026-12-29'}}},vs2);
+  ok('campaña: resultados de envío y respuesta',[res.total,res.enviados,res.sinWa,res.respondieron,res.agendaron,res.pendientes].join(),'2,1,1,1,1,0');
+  ok('campaña: quién volvió y cuánto aprobó',[res.vinieron,res.vinieron30,res.monto,res.porAsesor.Ricardo.vinieron].join(),'1,1,500,1');
 }
 
 // ---- Cierre mensual ----

@@ -40,6 +40,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Campañas promocionales de WhatsApp. No se borran (se cierran).
+    match /crm_campanas/{id} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null;
+      allow delete: if false;
+    }
+
     // Historial de importaciones: solo se agrega.
     match /crm_importaciones/{id} {
       allow read: if request.auth != null;
